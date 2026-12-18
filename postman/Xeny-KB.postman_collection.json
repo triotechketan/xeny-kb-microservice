@@ -1,0 +1,405 @@
+{
+  "info": {
+    "name": "Xeny Knowledge Base",
+    "description": "Local run. Start Postgres and Redis with `docker compose up -d`, then `python main.py`. The dev key is xeny_dev_local. Paste ids from a response into the next request. Nothing in this collection writes Postman variables.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 Health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://localhost:8000/health"
+      }
+    },
+    {
+      "name": "02 Ready",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://localhost:8000/ready"
+      }
+    },
+    {
+      "name": "03 Create corpus",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('created', function () { pm.response.to.have.status(201); });",
+              "pm.test('embedding dimensions', function () { pm.expect(pm.response.json().embeddingDim).to.eql(1024); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {"key": "X-API-Key", "value": "xeny_dev_local"},
+          {"key": "Idempotency-Key", "value": "{{$guid}}"},
+          {"key": "Content-Type", "value": "application/json"}
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Enterprise SLA\"\n}"
+        },
+        "url": "http://localhost:8000/v1/corpora",
+        "description": "Copy id from the response into later requests that need a corpus id."
+      }
+    },
+    {
+      "name": "04 List corpora",
+      "request": {
+        "method": "GET",
+        "header": [{"key": "X-API-Key", "value": "xeny_dev_local"}],
+        "url": "http://localhost:8000/v1/corpora"
+      }
+    },
+    {
+      "name": "05 Get corpus",
+      "request": {
+        "method": "GET",
+        "header": [{"key": "X-API-Key", "value": "xeny_dev_local"}],
+        "url": "http://localhost:8000/v1/corpora/PASTE_CORPUS_ID"
+      }
+    },
+    {
+      "name": "06 Request upload URL",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('grant', function () { pm.response.to.have.status(201); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {"key": "X-API-Key", "value": "xeny_dev_local"},
+          {"key": "Idempotency-Key", "value": "{{$guid}}"},
+          {"key": "Content-Type", "value": "application/json"}
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"filename\": \"sla.txt\",\n  \"mimeType\": \"text/plain\",\n  \"bytes\": 220\n}"
+        },
+        "url": "http://localhost:8000/v1/corpora/PASTE_CORPUS_ID/uploads",
+        "description": "Copy uploadUrl into 07 and objectKey into 08."
+      }
+    },
+    {
+      "name": "07 PUT document bytes",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('stored', function () { pm.response.to.have.status(204); });"]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [{"key": "Content-Type", "value": "text/plain"}],
+        "body": {
+          "mode": "raw",
+          "raw": "Enterprise SLA credits apply automatically when monthly uptime falls below 99.9 percent. Customers receive service credits on the next invoice."
+        },
+        "url": "http://localhost:8000/v1/uploads/PASTE_UPLOAD_TOKEN",
+        "description": "Replace PASTE_UPLOAD_TOKEN with the token from uploadUrl, or paste the full uploadUrl here."
+      }
+    },
+    {
+      "name": "08a Upload a file",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('accepted', function () { pm.response.to.have.status(202); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {"key": "X-API-Key", "value": "xeny_dev_local"},
+          {"key": "Idempotency-Key", "value": "{{$guid}}"}
+        ],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "description": "Choose a PDF, DOCX, HTML, TXT, or Markdown file. Do not set Content-Type yourself.",
+              "src": []
+            }
+          ]
+        },
+        "url": "http://localhost:8000/v1/corpora/PASTE_CORPUS_ID/documents",
+        "description": "Direct file upload. Copy id and jobId from the response. Poll 09 until state is ready."
+      }
+    },
+    {
+      "name": "08 Register uploaded document",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('accepted', function () { pm.response.to.have.status(202); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {"key": "X-API-Key", "value": "xeny_dev_local"},
+          {"key": "Idempotency-Key", "value": "{{$guid}}"},
+          {"key": "Content-Type", "value": "application/json"}
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"filename\": \"sla.txt\",\n  \"mimeType\": \"text/plain\",\n  \"objectKey\": \"PASTE_OBJECT_KEY\"\n}"
+        },
+        "url": "http://localhost:8000/v1/corpora/PASTE_CORPUS_ID/documents"
+      }
+    },
+    {
+      "name": "09 Get job",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('job', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "if (body.state !== 'ready') { console.log('Job is ' + body.state + '. Send Get job again.'); }",
+              "if (body.state === 'ready') {",
+              "  pm.test('chunks embedded', function () {",
+              "    pm.expect(body.metrics.chunks).to.be.above(0);",
+              "    pm.expect(body.metrics.embedTokens).to.be.above(0);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{"key": "X-API-Key", "value": "xeny_dev_local"}],
+        "url": "http://localhost:8000/v1/jobs/PASTE_JOB_ID"
+      }
+    },
+    {
+      "name": "10 List documents",
+      "request": {
+        "method": "GET",
+        "header": [{"key": "X-API-Key", "value": "xeny_dev_local"}],
+        "url": "http://localhost:8000/v1/corpora/PASTE_CORPUS_ID/documents"
+      }
+    },
+    {
+      "name": "11 Get document",
+      "request": {
+        "method": "GET",
+        "header": [{"key": "X-API-Key", "value": "xeny_dev_local"}],
+        "url": "http://localhost:8000/v1/documents/PASTE_DOCUMENT_ID"
+      }
+    },
+    {
+      "name": "12 Retrieve",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('retrieved', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.test('hybrid rrf', function () {",
+              "  pm.expect(body.searchMode).to.eql('hybrid_rrf');",
+              "  pm.expect(body.retrieval.dense).to.eql('cosine');",
+              "  pm.expect(body.retrieval.sparse).to.eql('okapi_bm25');",
+              "  pm.expect(body.retrieval.fusion).to.eql('reciprocal_rank_fusion');",
+              "});",
+              "pm.test('embedding pin', function () { pm.expect(body.model).to.include('text-embedding-3-small'); });",
+              "pm.test('first retrieve searches', function () { pm.expect(body.cached).to.eql(false); });",
+              "const sent = JSON.parse(pm.request.body.raw);",
+              "pm.test('system prompt is the one you sent', function () {",
+              "  const system = (body.messages || []).filter(function (message) { return message.role === 'system'; });",
+              "  const expected = (sent.systemPrompt || '').trim();",
+              "  pm.expect(system.map(function (message) { return message.content; }).join('')).to.eql(expected);",
+              "});",
+              "(sent.rules || []).forEach(function (rule) {",
+              "  pm.test('rule ' + rule, function () { pm.expect(JSON.stringify(body.messages)).to.include(rule); });",
+              "});",
+              "if (!body.degraded) {",
+              "  pm.test('citation', function () {",
+              "    const citation = body.results[0].citation;",
+              "    pm.expect(citation.filename).to.be.a('string').and.not.empty;",
+              "    pm.expect(citation.pageFrom).to.be.a('number');",
+              "    pm.expect(citation.pageTo).to.be.at.least(citation.pageFrom);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {"key": "X-API-Key", "value": "xeny_dev_local"},
+          {"key": "Content-Type", "value": "application/json"}
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"query\": \"What happens when uptime falls below 99.9 percent?\",\n  \"corpusId\": \"PASTE_CORPUS_ID\",\n  \"timeoutMs\": 15000,\n  \"topK\": 5,\n  \"denseK\": 5,\n  \"sparseK\": 5,\n  \"rrfK\": 60,\n  \"bm25K1\": 1.5,\n  \"bm25B\": 0.75,\n  \"systemPrompt\": \"\",\n  \"rules\": []\n}"
+        },
+        "url": "http://localhost:8000/v1/retrieve",
+        "description": "Type the test instruction in systemPrompt. Leave it empty to send no system message. Edit rules in this body. Keep the same query and retrieval numbers on 12b."
+      }
+    },
+    {
+      "name": "12b Retrieve same question",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('cached', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.cached).to.eql(true);",
+              "  pm.expect(body.usage.billableUnits).to.eql(0);",
+              "  pm.expect(body.results[0].citation.filename).to.be.a('string');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {"key": "X-API-Key", "value": "xeny_dev_local"},
+          {"key": "Content-Type", "value": "application/json"}
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"query\": \"What happens when uptime falls below 99.9 percent?\",\n  \"corpusId\": \"PASTE_CORPUS_ID\",\n  \"timeoutMs\": 15000,\n  \"topK\": 5,\n  \"denseK\": 5,\n  \"sparseK\": 5,\n  \"rrfK\": 60,\n  \"bm25K1\": 1.5,\n  \"bm25B\": 0.75,\n  \"systemPrompt\": \"\",\n  \"rules\": []\n}"
+        },
+        "url": "http://localhost:8000/v1/retrieve"
+      }
+    },
+    {
+      "name": "13 Usage",
+      "request": {
+        "method": "GET",
+        "header": [{"key": "X-API-Key", "value": "xeny_dev_local"}],
+        "url": "http://localhost:8000/v1/usage"
+      }
+    },
+    {
+      "name": "14 Bind agent",
+      "request": {
+        "method": "POST",
+        "header": [
+          {"key": "X-API-Key", "value": "xeny_dev_local"},
+          {"key": "Idempotency-Key", "value": "{{$guid}}"},
+          {"key": "Content-Type", "value": "application/json"}
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"corpusIds\": [\"PASTE_CORPUS_ID\"],\n  \"retrieveDefaults\": {\"topK\": 5, \"minScore\": 0, \"maxContextTokens\": 1200}\n}"
+        },
+        "url": "http://localhost:8000/v1/agents/agent_demo/bindings"
+      }
+    },
+    {
+      "name": "15 Get binding",
+      "request": {
+        "method": "GET",
+        "header": [{"key": "X-API-Key", "value": "xeny_dev_local"}],
+        "url": "http://localhost:8000/v1/agents/agent_demo/bindings"
+      }
+    },
+    {
+      "name": "16 Retrieve by agent",
+      "request": {
+        "method": "POST",
+        "header": [
+          {"key": "X-API-Key", "value": "xeny_dev_local"},
+          {"key": "Content-Type", "value": "application/json"}
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"query\": \"service credits on the next invoice\",\n  \"agentId\": \"agent_demo\",\n  \"timeoutMs\": 15000,\n  \"systemPrompt\": \"\",\n  \"rules\": []\n}"
+        },
+        "url": "http://localhost:8000/v1/retrieve"
+      }
+    },
+    {
+      "name": "17 Reindex corpus",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('queued', function () { pm.response.to.have.status(202); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {"key": "X-API-Key", "value": "xeny_dev_local"},
+          {"key": "Idempotency-Key", "value": "{{$guid}}"},
+          {"key": "Content-Type", "value": "application/json"}
+        ],
+        "body": {"mode": "raw", "raw": "{}"},
+        "url": "http://localhost:8000/v1/corpora/PASTE_CORPUS_ID/reindex",
+        "description": "Copy id from the response into 18."
+      }
+    },
+    {
+      "name": "18 Get reindex job",
+      "request": {
+        "method": "GET",
+        "header": [{"key": "X-API-Key", "value": "xeny_dev_local"}],
+        "url": "http://localhost:8000/v1/jobs/PASTE_JOB_ID"
+      }
+    },
+    {
+      "name": "19 Metrics",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://localhost:8000/metrics"
+      }
+    },
+    {
+      "name": "20 Delete document",
+      "request": {
+        "method": "DELETE",
+        "header": [{"key": "X-API-Key", "value": "xeny_dev_local"}],
+        "url": "http://localhost:8000/v1/documents/PASTE_DOCUMENT_ID"
+      }
+    }
+  ]
+}

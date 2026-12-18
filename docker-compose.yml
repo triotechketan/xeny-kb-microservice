@@ -1,0 +1,34 @@
+# Redis and PostgreSQL. The API stays on the host: python main.py
+# Redis is published on 127.0.0.1:6379. PostgreSQL is published on 127.0.0.1:5432.
+services:
+  redis:
+    image: redis:7.4-alpine
+    container_name: xeny-kb-redis
+    ports:
+      - "127.0.0.1:6379:6379"
+    command: ["redis-server", "--port", "6379", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  postgres:
+    image: postgres:17-alpine
+    container_name: xeny-kb-postgres
+    environment:
+      POSTGRES_USER: xeny
+      POSTGRES_PASSWORD: ${KB_POSTGRES_PASSWORD:-xeny_local}
+      POSTGRES_DB: xeny_kb
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - xeny_kb_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U xeny -d xeny_kb"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  xeny_kb_postgres:
