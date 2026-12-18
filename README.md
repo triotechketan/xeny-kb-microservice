@@ -17,6 +17,7 @@ Every query is filtered by the organisation on the API key. A caller cannot supp
 - Python 3.11 or newer
 - Docker Desktop, with the Docker engine running (PostgreSQL and Redis come from `docker-compose.yml`)
 - Git
+- Node.js 20 or newer, only for the tester page in `widget/`
 
 Optional: an [OpenRouter](https://openrouter.ai) API key if you want real embeddings. Leave `KB_OPENROUTER_API_KEY` empty to use the offline `local-hash` embedder.
 
@@ -48,6 +49,16 @@ Confirm it is up:
 ```powershell
 curl.exe -s http://localhost:8000/health
 ```
+
+The tester page is a separate Next.js app in [widget](widget/README.md). It uses shadcn/ui. The API on port 8000 does not serve that page. `GET /widget` is not a route. With the API already running:
+
+```powershell
+cd widget
+npm install
+npm run dev
+```
+
+Open `http://localhost:3000`. The key field starts as `xeny_dev_local`. The page stores the key and corpus id in the browser and proxies `/health`, `/ready`, and `/v1` to the API. Set `KB_API_ORIGIN` when the API is not on `http://127.0.0.1:8000`.
 
 Install the Python SDK from this repo when you want the client in the same environment:
 
@@ -163,4 +174,5 @@ logs/               xeny-kb.log written at startup
 tests/              contract and isolation tests
 sdk/                Python and TypeScript clients
 postman/            collection for every route
+widget/             Next.js tester page (shadcn/ui), served on port 3000
 ```
